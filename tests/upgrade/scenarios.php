@@ -204,6 +204,8 @@ if ($action === 'seed') {
     check($recharges->callback($route, payload($order['tradeNo'], (string)$gateway['amount'], $key)) === 'success', 'New recharge payment failed');
     check($recharges->callback($route, payload($order['tradeNo'], (string)$gateway['amount'], $key)) === 'success', 'New recharge duplicate failed');
     check((float)$db->table('user')->where('id', 1000)->value('balance') === $before + 10, 'New recharge credited fee or duplicated');
+} elseif ($action === 'upgrade_387') {
+    require __DIR__ . '/upgrade_387.php';
 } elseif ($action === 'security') {
     $db->table('config')->updateOrInsert(['key' => 'callback_domain'], ['value' => 'https://notify.invalid']);
     @unlink(BASE_PATH . '/runtime/config');

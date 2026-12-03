@@ -24,10 +24,23 @@ class AgentMember extends User
     private Query $query;
 
     /**
+     * 与页面同口径：看不到「我的下级」的会员，接口也不给用（含转账）
+     * @throws JSONException
+     */
+    private function assertVisible(): void
+    {
+        if (!\App\Util\Merchant::memberVisible($this->getUser())) {
+            throw new JSONException("推广功能已关闭");
+        }
+    }
+
+    /**
      * @return array
+     * @throws JSONException
      */
     public function data(): array
     {
+        $this->assertVisible();
         $map = $this->request->post();
         $get = new Get(\App\Model\User::class);
         $get->setOrderBy(...$this->query->getOrderBy($map, "id", "desc"));
@@ -50,6 +63,7 @@ class AgentMember extends User
      */
     public function transfer(): array
     {
+        $this->assertVisible();
         //收款方 ID 必须是纯数字：旧代码 $to 为字符串 + 松散比较，"5abc"==5 在 PHP8 为 false 可绕过
         //自转检查，而 MySQL 的 find("5abc") 又会截断成 5 命中本人，配合亚分金额形成自转刷币。
         $rawTo = $this->request->post("id", Filter::NORMAL);

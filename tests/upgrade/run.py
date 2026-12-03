@@ -27,7 +27,10 @@ def main():
     parser.add_argument('--platform', default='linux/amd64', help='Platform used to run application images')
     parser.add_argument('--rollback-image', help='Also test the compatibility rollback image')
     parser.add_argument('--images-only', action='store_true', help='Run only application image smoke checks')
+    parser.add_argument('--source-only', action='store_true', help='Validate source/migrations while the candidate image is building')
     args = parser.parse_args()
+    if args.source_only and args.images_only:
+        parser.error('--source-only and --images-only cannot be combined')
     repo = pathlib.Path(__file__).resolve().parents[2]
     token = uuid.uuid4().hex[:10]
     network, mysql, app = (f'acg-upgrade-{token}-{part}' for part in ('net', 'db', 'app'))
@@ -123,6 +126,7 @@ def main():
                 migration()
                 step('assert_multi')
                 step('smoke')
+                step('upgrade_387')
                 step('invalid_binding')
                 migration(expect=1)
                 step('assert_invalid_binding')
@@ -151,6 +155,10 @@ def main():
                 step('assert_empty_history')
                 migration()
                 step('assert_empty_history')
+
+            if args.source_only:
+                print('All source upgrade regression checks passed.', flush=True)
+                return
 
             if args.rollback_image:
                 reset()
@@ -192,6 +200,7 @@ def main():
             step('assert_migration')
             print(image_php(args.image, 'trades').strip(), flush=True)
             print(image_php(args.image, 'security').strip(), flush=True)
+            print(image_php(args.image, 'upgrade_387').strip(), flush=True)
             command(['docker', 'restart', app])
             for _ in range(60):
                 if subprocess.run(['docker', 'exec', app, 'php', '/usr/local/bin/acg-faka-healthcheck.php'], capture_output=True).returncode == 0:
