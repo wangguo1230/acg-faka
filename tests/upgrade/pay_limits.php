@@ -40,7 +40,7 @@ try {
     $validator->setAccessible(true);
     $controller = new App\Controller\Admin\Api\Pay();
     $payment->forceFill(['min_amount' => '10.00', 'max_amount' => '100.00', 'cost' => 0, 'cost_type' => 0]);
-    $validate = fn(array $fields) => $validator->invoke($controller, $fields, $payment);
+    $validate = fn(array $fields) => $validator->invoke($controller, $fields, $payment, 64);
     foreach ([['min_amount' => '-1'], ['max_amount' => '1.001'], ['min_amount' => '1e2'],
                  ['max_amount' => '100000000'], ['min_amount' => []], ['min_amount' => '101'], ['max_amount' => '9.99']] as $fields) {
         rejected(fn() => $validate($fields), 'Invalid admin limit accepted: ' . json_encode($fields));

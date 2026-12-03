@@ -100,6 +100,9 @@ if ($action === 'seed') {
         check($schema->hasColumns($table, $columns), "3.8.x columns on {$table} missing");
     }
     check($schema->hasColumn('commodity', 'shared_leave_message_sync'), '3.8.6 commodity column missing');
+    check($schema->hasColumn('commodity', 'promote_ratio') && $schema->hasColumn('user_category', 'premium_exempt') && $schema->hasColumn('user_commodity', 'premium_exempt'), '3.8.7 columns missing');
+    $capacity = (array)$db->selectOne('SELECT CHARACTER_MAXIMUM_LENGTH AS capacity FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?', [$db->getTablePrefix().'pay','name']);
+    check((int)$capacity['capacity'] >= 64, 'Payment name column was not widened');
     check(App\Util\AdminLock::timeoutMinutes() === 15, 'Upgrade changed admin lock default');
     check((require BASE_PATH . '/app/Pay/Epay/Config/Config.php')['key'] === 'old-test-key', 'Legacy file overwritten');
 } elseif ($action === 'callbacks') {
@@ -217,6 +220,8 @@ if ($action === 'seed') {
     require __DIR__ . '/security_hardening.php';
 } elseif ($action === 'security_web') {
     require __DIR__ . '/security_web.php';
+} elseif ($action === 'upgrade_387') {
+    require __DIR__ . '/upgrade_387.php';
 } elseif ($action === 'security') {
     $db->table('config')->updateOrInsert(['key' => 'callback_domain'], ['value' => 'https://notify.invalid']);
     @unlink(BASE_PATH . '/runtime/config');

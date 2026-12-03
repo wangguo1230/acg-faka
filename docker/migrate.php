@@ -226,6 +226,34 @@ try {
         $t->unsignedTinyInteger('rounding')->default(0);
     });
 
+    // —— 3.8.7：推广比例、明确不加价与支付名称扩容 ——
+    // 默认值保留旧站行为；启动时完成结构变更，业务请求不承担 DDL。
+    $addColumn('commodity', 'promote_ratio', static function ($t) {
+        $t->decimal('promote_ratio', 5, 2)->nullable();
+    });
+    foreach (['user_category', 'user_commodity'] as $table) {
+        $addColumn($table, 'premium_exempt', static function ($t) {
+            $t->unsignedTinyInteger('premium_exempt')->default(0);
+        });
+    }
+    try {
+        $payTable = $db->getTablePrefix() . 'pay';
+        if (!preg_match('/^[A-Za-z0-9_]+$/D', $payTable)) {
+            throw new \RuntimeException('支付表前缀不合法');
+        }
+        $nameColumn = (array)$db->selectOne(
+            'SELECT CHARACTER_MAXIMUM_LENGTH AS capacity FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?',
+            [$payTable, 'name']
+        );
+        if ((int)($nameColumn['capacity'] ?? 0) < 64) {
+            $db->statement("ALTER TABLE `{$payTable}` MODIFY COLUMN `name` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL COMMENT '支付名称'");
+            fwrite(STDOUT, "[migrate] pay.name 已扩容至64字符\n");
+        }
+    } catch (\Throwable $e) {
+        $fatal[] = '[migrate] pay.name 扩容失败';
+        fwrite(STDERR, "[migrate] pay.name 扩容失败\n");
+    }
+
     // —— 3.8.4 新表：文件卡密归档 ——
     // 生产容器不会重跑 Install.sql，必须在启动迁移里主动建表；否则上传入口只能在
     // Web 请求中临时尝试 DDL，权限不足时会表现成文件卡密功能不可用。
