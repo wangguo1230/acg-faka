@@ -157,6 +157,8 @@ def main():
                 step('assert_empty_history')
 
             if args.source_only:
+                reset(new_sql)
+                print('PASS fresh installation SQL', flush=True)
                 print('All source upgrade regression checks passed.', flush=True)
                 return
 
